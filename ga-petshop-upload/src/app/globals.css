@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+:root {
+  --ga-sky: #0088ee;
+  --ga-sky-soft: #eaf6ff;
+  --ga-navy: #0b3970;
+  --ga-orange: #ff8c1a;
+  --ga-orange-dark: #e87500;
+}
+
+body {
+  background: linear-gradient(180deg, #eaf6ff 0%, #f8fcff 40%, #ffffff 100%);
+  color: #0f2544;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+.paw-bg {
+  background-image: radial-gradient(rgba(0, 136, 238, 0.09) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(255, 140, 26, 0.08) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.card-soft {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(0, 136, 238, 0.14);
+  box-shadow: 0 10px 28px -12px rgba(11, 57, 112, 0.16);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #0099ff 0%, #0072d6 100%);
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 8px 18px -6px rgba(0, 114, 214, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px -6px rgba(0, 114, 214, 0.55);
+}
+
+.btn-orange {
+  background: linear-gradient(135deg, #ff9f33 0%, #f27405 100%);
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 8px 18px -6px rgba(242, 116, 5, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-orange:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px -6px rgba(242, 116, 5, 0.55);
+}
