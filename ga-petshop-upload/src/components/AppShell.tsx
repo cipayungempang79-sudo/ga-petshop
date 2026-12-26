@@ -117,9 +117,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <p className="font-semibold text-[#0b3970]">
           G.A Petshop — Pet Hotel • Grooming Panggilan • Segala Jenis Hewan • Pemeriksaan Kesehatan
         </p>
-        <p className="mt-1">
-          Aplikasi Web PWA • Next.js + Supabase • Siap Deploy Gratis di Vercel / Cloudflare Pages
-        </p>
       </footer>
 
       {/* Bottom Navigation Mobile (PWA Feel) */}
