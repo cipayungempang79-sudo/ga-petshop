@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { createBooking, getPets, getServices } from "@/lib/data-store";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { Pet, ServicePackage, SpeciesKey } from "@/lib/types";
 import {
   SPECIES_OPTIONS,
@@ -23,6 +24,7 @@ import {
 export default function GroomingPage() {
   const [services, setServices] = useState<ServicePackage[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedServiceId, setSelectedServiceId] = useState<string>("");
   const [serviceMode, setServiceMode] = useState<"toko" | "panggilan">("panggilan");
   const [species, setSpecies] = useState<SpeciesKey>("kucing");
@@ -37,11 +39,13 @@ export default function GroomingPage() {
   const [submittedMsg, setSubmittedMsg] = useState<{ id: string; waUrl: string } | null>(null);
 
   useEffect(() => {
-    getServices("grooming").then((data) => {
-      setServices(data);
-      if (data.length > 0) setSelectedServiceId(data[0].id);
-    });
-    getPets().then(setPets);
+    Promise.all([getServices("grooming"), getPets()])
+      .then(([serviceData, petData]) => {
+        setServices(serviceData);
+        if (serviceData.length > 0) setSelectedServiceId(serviceData[0].id);
+        setPets(petData);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const selectedService = useMemo(
@@ -210,6 +214,9 @@ export default function GroomingPage() {
               <h2 className="text-base font-black text-[#0b3970]">
                 2. Pilih Paket Grooming
               </h2>
+              {loading ? (
+                <LoadingSpinner compact label="Memuat paket grooming..." />
+              ) : (
               <div className="space-y-2.5">
                 {services.map((srv) => {
                   const active = srv.id === selectedService?.id;
@@ -251,6 +258,7 @@ export default function GroomingPage() {
                   );
                 })}
               </div>
+              )}
             </div>
           </div>
 

@@ -16,6 +16,7 @@ import {
   getPets,
   updateBookingStatus,
 } from "@/lib/data-store";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { Booking, BookingStatus, Pet, ShopOrder } from "@/lib/types";
 import {
   STATUS_STYLES,
@@ -37,6 +38,7 @@ export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [orders, setOrders] = useState<ShopOrder[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
+  const [loading, setLoading] = useState(true);
   const [logPetName, setLogPetName] = useState("");
   const [logAppetite, setLogAppetite] = useState("Lahap (100%)");
   const [logMood, setLogMood] = useState("Ceria & Aktif");
@@ -44,10 +46,15 @@ export default function AdminPage() {
   const [logSaved, setLogSaved] = useState(false);
 
   const refresh = async () => {
-    const [b, o, p] = await Promise.all([getBookings(), getOrders(), getPets()]);
-    setBookings(b);
-    setOrders(o);
-    setPets(p);
+    setLoading(true);
+    try {
+      const [b, o, p] = await Promise.all([getBookings(), getOrders(), getPets()]);
+      setBookings(b);
+      setOrders(o);
+      setPets(p);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -119,7 +126,9 @@ export default function AdminPage() {
       {/* Bookings Management */}
       <div className="card-soft rounded-3xl p-5 space-y-4">
         <h2 className="text-lg font-black text-[#0b3970]">Kelola Status Booking</h2>
-        {bookings.length === 0 ? (
+        {loading ? (
+          <LoadingSpinner label="Memuat data booking dari Supabase..." />
+        ) : bookings.length === 0 ? (
           <p className="text-sm text-slate-500">Belum ada booking masuk.</p>
         ) : (
           <div className="overflow-x-auto">

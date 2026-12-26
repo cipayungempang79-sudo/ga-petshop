@@ -10,6 +10,7 @@ import {
   HeartHandshake,
 } from "lucide-react";
 import { createBooking, getHotelLogs, getHotelRooms } from "@/lib/data-store";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { HotelDailyLog, HotelRoom, SpeciesKey } from "@/lib/types";
 import {
   SPECIES_OPTIONS,
@@ -24,6 +25,7 @@ import {
 export default function HotelPage() {
   const [rooms, setRooms] = useState<HotelRoom[]>([]);
   const [logs, setLogs] = useState<HotelDailyLog[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [petName, setPetName] = useState("");
   const [species, setSpecies] = useState<SpeciesKey>("kucing");
@@ -36,11 +38,13 @@ export default function HotelPage() {
   const [result, setResult] = useState<{ id: string; waUrl: string } | null>(null);
 
   useEffect(() => {
-    getHotelRooms().then((data) => {
-      setRooms(data);
-      if (data.length > 0) setSelectedRoomId(data[0].id);
-    });
-    getHotelLogs().then(setLogs);
+    Promise.all([getHotelRooms(), getHotelLogs()])
+      .then(([roomData, logData]) => {
+        setRooms(roomData);
+        if (roomData.length > 0) setSelectedRoomId(roomData[0].id);
+        setLogs(logData);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const selectedRoom = useMemo(
@@ -139,6 +143,11 @@ export default function HotelPage() {
           {/* Room Selection */}
           <div className="space-y-4 lg:col-span-7">
             <h2 className="text-lg font-black text-[#0b3970]">Pilih Tipe Kamar</h2>
+            {loading ? (
+              <div className="card-soft rounded-3xl">
+                <LoadingSpinner label="Memuat kamar Pet Hotel..." />
+              </div>
+            ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {rooms.map((rm) => {
                 const active = rm.id === selectedRoom?.id;
@@ -182,6 +191,7 @@ export default function HotelPage() {
                 );
               })}
             </div>
+            )}
 
             {/* Daily Logs Preview */}
             <div className="card-soft rounded-3xl p-5 space-y-3">
@@ -192,7 +202,11 @@ export default function HotelPage() {
                 </h2>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                {logs.map((log) => (
+                {loading ? (
+                  <div className="sm:col-span-2">
+                    <LoadingSpinner compact label="Memuat laporan harian..." />
+                  </div>
+                ) : logs.map((log) => (
                   <div
                     key={log.id}
                     className="rounded-2xl border border-sky-100 bg-[#f4faff] p-3.5 text-xs space-y-1"

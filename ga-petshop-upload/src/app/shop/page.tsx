@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { createOrder, getProducts } from "@/lib/data-store";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { CartItem, Product } from "@/lib/types";
 import { buildWhatsAppLink, cn, formatRupiah } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ const CATEGORIES = [
 
 export default function ShopPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState<string>("semua");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -37,7 +39,9 @@ export default function ShopPage() {
   const [orderDone, setOrderDone] = useState<{ id: string; waUrl: string } | null>(null);
 
   useEffect(() => {
-    getProducts().then(setProducts);
+    getProducts()
+      .then(setProducts)
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = useMemo(() => {
@@ -186,6 +190,11 @@ export default function ShopPage() {
       </div>
 
       {/* Product Grid */}
+      {loading ? (
+        <div className="card-soft rounded-3xl">
+          <LoadingSpinner label="Memuat katalog produk Pet Shop..." />
+        </div>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {filtered.map((product) => (
           <div key={product.id} className="card-soft flex flex-col rounded-3xl p-4">
@@ -223,6 +232,7 @@ export default function ShopPage() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Cart Drawer Modal */}
       {cartOpen && (

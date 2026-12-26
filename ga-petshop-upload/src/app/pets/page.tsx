@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PawPrint, Plus, Trash2, Calendar, History } from "lucide-react";
 import { addPet, deletePet, getBookings, getPets } from "@/lib/data-store";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { Booking, Pet, SpeciesKey } from "@/lib/types";
 import {
   SPECIES_OPTIONS,
@@ -16,6 +17,7 @@ import {
 export default function PetsPage() {
   const [pets, setPets] = useState<Pet[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
   const [name, setName] = useState("");
@@ -28,9 +30,14 @@ export default function PetsPage() {
   const [nextVaccineDate, setNextVaccineDate] = useState("");
 
   const refresh = async () => {
-    const [p, b] = await Promise.all([getPets(), getBookings()]);
-    setPets(p);
-    setBookings(b);
+    setLoading(true);
+    try {
+      const [p, b] = await Promise.all([getPets(), getBookings()]);
+      setPets(p);
+      setBookings(b);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -191,6 +198,11 @@ export default function PetsPage() {
       )}
 
       {/* Pet Cards */}
+      {loading ? (
+        <div className="card-soft rounded-3xl">
+          <LoadingSpinner label="Memuat data hewan peliharaan..." />
+        </div>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {pets.map((pet) => (
           <div key={pet.id} className="card-soft rounded-3xl p-5 space-y-2.5">
@@ -230,6 +242,7 @@ export default function PetsPage() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Booking History */}
       <div className="card-soft rounded-3xl p-5 space-y-4">
@@ -238,7 +251,9 @@ export default function PetsPage() {
           <h2 className="text-lg font-black text-[#0b3970]">Riwayat Booking Layanan</h2>
         </div>
 
-        {bookings.length === 0 ? (
+        {loading ? (
+          <LoadingSpinner compact label="Memuat riwayat booking..." />
+        ) : bookings.length === 0 ? (
           <p className="text-sm text-slate-500">Belum ada booking layanan.</p>
         ) : (
           <div className="space-y-3">

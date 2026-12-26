@@ -9,6 +9,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { createBooking, getHealthRecords, getServices } from "@/lib/data-store";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { HealthRecord, ServicePackage, SpeciesKey } from "@/lib/types";
 import {
   SPECIES_OPTIONS,
@@ -22,6 +23,7 @@ import {
 export default function KesehatanPage() {
   const [services, setServices] = useState<ServicePackage[]>([]);
   const [records, setRecords] = useState<HealthRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [serviceMode, setServiceMode] = useState<"toko" | "panggilan">("toko");
   const [symptomLevel, setSymptomLevel] = useState<"ringan" | "sedang" | "darurat">("ringan");
@@ -37,11 +39,13 @@ export default function KesehatanPage() {
   const [result, setResult] = useState<{ id: string; waUrl: string } | null>(null);
 
   useEffect(() => {
-    getServices("kesehatan").then((data) => {
-      setServices(data);
-      if (data.length > 0) setSelectedServiceId(data[0].id);
-    });
-    getHealthRecords().then(setRecords);
+    Promise.all([getServices("kesehatan"), getHealthRecords()])
+      .then(([serviceData, recordData]) => {
+        setServices(serviceData);
+        if (serviceData.length > 0) setSelectedServiceId(serviceData[0].id);
+        setRecords(recordData);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const selectedService = useMemo(
@@ -149,6 +153,9 @@ export default function KesehatanPage() {
               <h2 className="text-base font-black text-[#0b3970]">
                 Pilih Layanan Kesehatan
               </h2>
+              {loading ? (
+                <LoadingSpinner compact label="Memuat layanan kesehatan..." />
+              ) : (
               <div className="space-y-2.5">
                 {services.map((srv) => {
                   const active = srv.id === selectedService?.id;
@@ -179,6 +186,7 @@ export default function KesehatanPage() {
                   );
                 })}
               </div>
+              )}
             </div>
 
             {/* Medical Records */}
@@ -189,7 +197,9 @@ export default function KesehatanPage() {
                   Rekam Medis Terbaru
                 </h2>
               </div>
-              {records.length === 0 ? (
+              {loading ? (
+                <LoadingSpinner compact label="Memuat rekam medis..." />
+              ) : records.length === 0 ? (
                 <p className="text-xs text-slate-500">Belum ada catatan medis.</p>
               ) : (
                 <div className="space-y-2.5">
