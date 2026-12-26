@@ -151,7 +151,7 @@ export default function HotelPage() {
                       "card-soft rounded-3xl p-5 text-left transition border-2",
                       active
                         ? "border-[#0088ee] bg-sky-50/80"
-                        : "border-transparent hover:border-sky-200"
+                        : "border-sky-100 hover:border-sky-200"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
