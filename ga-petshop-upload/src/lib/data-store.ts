@@ -244,4 +244,20 @@ export async function createOrder(
   return created;
 }
 
+export async function updateOrderStatus(
+  id: string,
+  status: ShopOrder["status"]
+): Promise<void> {
+  const sb = createClient();
+  if (sb) {
+    await sb.from("orders").update({ status }).eq("id", id);
+    return;
+  }
+  const list = readLocal<ShopOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(
+    STORAGE_KEYS.orders,
+    list.map((o) => (o.id === id ? { ...o, status } : o))
+  );
+}
+
 export { isSupabaseConfigured };

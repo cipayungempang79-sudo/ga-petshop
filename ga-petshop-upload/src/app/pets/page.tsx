@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PawPrint, Plus, Trash2, Calendar, History } from "lucide-react";
-import { addPet, deletePet, getBookings, getPets } from "@/lib/data-store";
+import { PawPrint, Plus, Trash2, Calendar, History, ShoppingBag, Search } from "lucide-react";
+import { addPet, deletePet, getBookings, getOrders, getPets } from "@/lib/data-store";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import type { Booking, Pet, SpeciesKey } from "@/lib/types";
+import { StatusTracker } from "@/components/StatusTracker";
+import type { Booking, Pet, ShopOrder, SpeciesKey } from "@/lib/types";
 import {
   SPECIES_OPTIONS,
   STATUS_STYLES,
@@ -17,6 +18,8 @@ import {
 export default function PetsPage() {
   const [pets, setPets] = useState<Pet[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [orders, setOrders] = useState<ShopOrder[]>([]);
+  const [trackQuery, setTrackQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
@@ -32,9 +35,10 @@ export default function PetsPage() {
   const refresh = async () => {
     setLoading(true);
     try {
-      const [p, b] = await Promise.all([getPets(), getBookings()]);
+      const [p, b, o] = await Promise.all([getPets(), getBookings(), getOrders()]);
       setPets(p);
       setBookings(b);
+      setOrders(o);
     } finally {
       setLoading(false);
     }
@@ -244,58 +248,173 @@ export default function PetsPage() {
       </div>
       )}
 
+      {/* Tracker Filter */}
+      <div className="card-soft rounded-2xl p-3.5">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={trackQuery}
+            onChange={(e) => setTrackQuery(e.target.value)}
+            placeholder="Lacak pesanan / booking (cari kode ID, nama hewan, nama pemilik, atau no. WA)..."
+            className="w-full rounded-xl border border-sky-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-[#0088ee]"
+          />
+        </div>
+      </div>
+
       {/* Booking History */}
-      <div className="card-soft rounded-3xl p-5 space-y-4">
+      <div id="riwayat" className="card-soft rounded-3xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <History className="h-5 w-5 text-[#0088ee]" />
-          <h2 className="text-lg font-black text-[#0b3970]">Riwayat Booking Layanan</h2>
+          <h2 className="text-lg font-black text-[#0b3970]">
+            Riwayat & Tracker Booking Layanan
+          </h2>
         </div>
 
         {loading ? (
           <LoadingSpinner compact label="Memuat riwayat booking..." />
-        ) : bookings.length === 0 ? (
-          <p className="text-sm text-slate-500">Belum ada booking layanan.</p>
-        ) : (
-          <div className="space-y-3">
-            {bookings.map((bk) => {
-              const st = STATUS_STYLES[bk.status] ?? STATUS_STYLES.menunggu;
-              return (
-                <div
-                  key={bk.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-[#f9fcff] p-4"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-black text-[#0b3970]">
-                        {bk.package_name}
-                      </span>
-                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#0088ee]">
-                        {bk.booking_type} • {bk.service_mode}
-                      </span>
+        ) : (() => {
+          const q = trackQuery.trim().toLowerCase();
+          const filteredBookings = bookings.filter(
+            (bk) =>
+              !q ||
+              bk.id.toLowerCase().includes(q) ||
+              bk.pet_name.toLowerCase().includes(q) ||
+              bk.customer_name.toLowerCase().includes(q) ||
+              bk.customer_phone.toLowerCase().includes(q) ||
+              bk.package_name.toLowerCase().includes(q)
+          );
+          return filteredBookings.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              {q ? "Tidak ada booking yang cocok dengan pencarian." : "Belum ada booking layanan."}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {filteredBookings.map((bk) => {
+                const st = STATUS_STYLES[bk.status] ?? STATUS_STYLES.menunggu;
+                return (
+                  <div
+                    key={bk.id}
+                    className="rounded-2xl border border-sky-100 bg-[#f9fcff] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-black text-[#0b3970]">
+                            {bk.package_name}
+                          </span>
+                          <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#0088ee]">
+                            {bk.booking_type} • {bk.service_mode}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-slate-400">
+                            #{bk.id.slice(0, 8)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          Hewan: <strong>{bk.pet_name}</strong> ({getSpeciesLabel(bk.pet_species)}) •{" "}
+                          Jadwal: {formatDateID(bk.scheduled_date)} {bk.scheduled_time}
+                        </p>
+                      </div>
+                      <div className="text-right space-y-1">
+                        <span
+                          className={cn(
+                            "inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold",
+                            st.className
+                          )}
+                        >
+                          {st.label}
+                        </span>
+                        <div className="text-sm font-black text-[#0b3970]">
+                          {formatRupiah(bk.total_price)}
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600">
-                      Hewan: <strong>{bk.pet_name}</strong> ({getSpeciesLabel(bk.pet_species)}) •{" "}
-                      Jadwal: {formatDateID(bk.scheduled_date)} {bk.scheduled_time}
-                    </p>
+                    <StatusTracker status={bk.status} type="booking" />
                   </div>
-                  <div className="text-right space-y-1">
-                    <span
-                      className={cn(
-                        "inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold",
-                        st.className
-                      )}
-                    >
-                      {st.label}
-                    </span>
-                    <div className="text-sm font-black text-[#0b3970]">
-                      {formatRupiah(bk.total_price)}
+                );
+              })}
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* Pet Shop Orders History */}
+      <div id="pesanan-shop" className="card-soft rounded-3xl p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <ShoppingBag className="h-5 w-5 text-[#ff8c1a]" />
+          <h2 className="text-lg font-black text-[#0b3970]">
+            Riwayat & Tracker Pesanan Pet Shop
+          </h2>
+        </div>
+
+        {loading ? (
+          <LoadingSpinner compact label="Memuat pesanan Pet Shop..." />
+        ) : (() => {
+          const q = trackQuery.trim().toLowerCase();
+          const filteredOrders = orders.filter(
+            (ord) =>
+              !q ||
+              ord.id.toLowerCase().includes(q) ||
+              ord.customer_name.toLowerCase().includes(q) ||
+              ord.customer_phone.toLowerCase().includes(q)
+          );
+          return filteredOrders.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              {q ? "Tidak ada pesanan shop yang cocok dengan pencarian." : "Belum ada pesanan Pet Shop."}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {filteredOrders.map((ord) => {
+                const st = STATUS_STYLES[ord.status] ?? STATUS_STYLES.menunggu;
+                return (
+                  <div
+                    key={ord.id}
+                    className="rounded-2xl border border-sky-100 bg-[#f9fcff] p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-black text-[#0b3970]">
+                            {ord.customer_name}
+                          </span>
+                          <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#e87500]">
+                            {ord.delivery_method === "kirim_kurir" ? "Kirim Kurir" : "Ambil di Toko"}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-slate-400">
+                            #{ord.id.slice(0, 8)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          {Array.isArray(ord.items_json)
+                            ? ord.items_json
+                                .map((it) => `${it.name} x${it.quantity}`)
+                                .join(", ")
+                            : "-"}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {formatDateID(ord.created_at)} • {ord.address}
+                        </p>
+                      </div>
+                      <div className="text-right space-y-1">
+                        <span
+                          className={cn(
+                            "inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold",
+                            st.className
+                          )}
+                        >
+                          {st.label}
+                        </span>
+                        <div className="text-sm font-black text-[#0b3970]">
+                          {formatRupiah(ord.total_amount)}
+                        </div>
+                      </div>
                     </div>
+                    <StatusTracker status={ord.status} type="order" />
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

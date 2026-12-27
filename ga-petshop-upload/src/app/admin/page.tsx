@@ -15,6 +15,7 @@ import {
   getOrders,
   getPets,
   updateBookingStatus,
+  updateOrderStatus,
 } from "@/lib/data-store";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { Booking, BookingStatus, Pet, ShopOrder } from "@/lib/types";
@@ -30,6 +31,14 @@ const STATUS_OPTIONS: BookingStatus[] = [
   "menunggu",
   "dikonfirmasi",
   "diproses",
+  "selesai",
+  "dibatalkan",
+];
+
+const ORDER_STATUS_OPTIONS: ShopOrder["status"][] = [
+  "menunggu",
+  "dikonfirmasi",
+  "dikirim",
   "selesai",
   "dibatalkan",
 ];
@@ -63,6 +72,11 @@ export default function AdminPage() {
 
   const handleStatusChange = async (id: string, status: BookingStatus) => {
     await updateBookingStatus(id, status);
+    refresh();
+  };
+
+  const handleOrderStatusChange = async (id: string, status: ShopOrder["status"]) => {
+    await updateOrderStatus(id, status);
     refresh();
   };
 
@@ -181,6 +195,85 @@ export default function AdminPage() {
                           )}
                         >
                           {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {STATUS_STYLES[opt].label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Shop Orders Management */}
+      <div className="card-soft rounded-3xl p-5 space-y-4">
+        <h2 className="text-lg font-black text-[#0b3970]">
+          Kelola Status Pesanan Pet Shop
+        </h2>
+        {loading ? (
+          <LoadingSpinner compact label="Memuat pesanan Pet Shop..." />
+        ) : orders.length === 0 ? (
+          <p className="text-sm text-slate-500">Belum ada pesanan Pet Shop masuk.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-sky-100 text-slate-500">
+                  <th className="py-2.5 pr-3 font-extrabold">Pelanggan</th>
+                  <th className="py-2.5 pr-3 font-extrabold">Produk</th>
+                  <th className="py-2.5 pr-3 font-extrabold">Pengiriman</th>
+                  <th className="py-2.5 pr-3 font-extrabold">Total</th>
+                  <th className="py-2.5 font-extrabold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-sky-50">
+                {orders.map((ord) => {
+                  const st = STATUS_STYLES[ord.status] ?? STATUS_STYLES.menunggu;
+                  return (
+                    <tr key={ord.id}>
+                      <td className="py-3 pr-3">
+                        <div className="font-black text-[#0b3970]">{ord.customer_name}</div>
+                        <div className="text-slate-500">{ord.customer_phone}</div>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="font-medium text-slate-700">
+                          {Array.isArray(ord.items_json)
+                            ? ord.items_json.map((it) => `${it.name} x${it.quantity}`).join(", ")
+                            : "-"}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {formatDateID(ord.created_at)}
+                        </div>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="font-bold uppercase text-[10px] text-[#e87500]">
+                          {ord.delivery_method === "kirim_kurir" ? "Kirim Kurir" : "Ambil Toko"}
+                        </div>
+                        <div className="text-slate-500">{ord.address}</div>
+                      </td>
+                      <td className="py-3 pr-3 font-black text-[#0b3970]">
+                        {formatRupiah(ord.total_amount)}
+                      </td>
+                      <td className="py-3">
+                        <select
+                          value={ord.status}
+                          onChange={(e) =>
+                            handleOrderStatusChange(
+                              ord.id,
+                              e.target.value as ShopOrder["status"]
+                            )
+                          }
+                          className={cn(
+                            "rounded-full border px-2.5 py-1 text-[11px] font-extrabold outline-none",
+                            st.className
+                          )}
+                        >
+                          {ORDER_STATUS_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>
                               {STATUS_STYLES[opt].label}
                             </option>

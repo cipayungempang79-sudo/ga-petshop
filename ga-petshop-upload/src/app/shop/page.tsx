@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ShoppingBag,
   Search,
@@ -148,15 +149,23 @@ export default function ShopPage() {
               </p>
             </div>
           </div>
-          <a
-            href={orderDone.waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
-          >
-            <PhoneCall className="h-3.5 w-3.5" />
-            Konfirmasi WA
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/pets#pesanan-shop"
+              className="btn-orange inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+            >
+              Lacak Pesanan
+            </Link>
+            <a
+              href={orderDone.waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+            >
+              <PhoneCall className="h-3.5 w-3.5" />
+              Konfirmasi WA
+            </a>
+          </div>
         </div>
       )}
 

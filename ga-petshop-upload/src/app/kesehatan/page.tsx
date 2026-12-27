@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Stethoscope,
   CheckCircle2,
@@ -138,6 +139,12 @@ export default function KesehatanPage() {
               <PhoneCall className="h-4 w-4" />
               Hubungi Tim Kesehatan via WA
             </a>
+            <Link
+              href="/pets#riwayat"
+              className="btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm"
+            >
+              Lacak Status Booking
+            </Link>
             <button
               onClick={() => setResult(null)}
               className="rounded-2xl border border-emerald-300 bg-white px-5 py-3 text-sm font-bold text-emerald-800"

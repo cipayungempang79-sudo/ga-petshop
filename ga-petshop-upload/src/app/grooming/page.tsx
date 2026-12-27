@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Scissors,
   Home,
@@ -144,6 +145,12 @@ export default function GroomingPage() {
               <PhoneCall className="h-4 w-4" />
               Konfirmasi via WhatsApp
             </a>
+            <Link
+              href="/pets#riwayat"
+              className="btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm"
+            >
+              Lacak Status Booking
+            </Link>
             <button
               onClick={() => {
                 setSubmittedMsg(null);
