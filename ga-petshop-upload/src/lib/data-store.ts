@@ -232,6 +232,30 @@ export async function createOrder(
       .select()
       .single();
     if (!error && data) return data as ShopOrder;
+
+    // Fallback bila kolom migrasi QRIS belum dijalankan di Supabase
+    const basePayload = {
+      customer_name: order.customer_name,
+      customer_phone: order.customer_phone,
+      delivery_method: order.delivery_method,
+      address: order.address,
+      total_amount: order.total_amount,
+      items_json: order.items_json,
+      status: "menunggu",
+    };
+    const { data: baseData, error: baseError } = await sb
+      .from("orders")
+      .insert(basePayload)
+      .select()
+      .single();
+    if (!baseError && baseData) {
+      return {
+        ...(baseData as ShopOrder),
+        unique_code: order.unique_code,
+        payment_method: order.payment_method,
+        payment_status: order.payment_status,
+      };
+    }
   }
   const created: ShopOrder = {
     ...order,
@@ -242,6 +266,76 @@ export async function createOrder(
   const list = readLocal<ShopOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
   writeLocal(STORAGE_KEYS.orders, [created, ...list]);
   return created;
+}
+
+export async function uploadPaymentProof(
+  id: string,
+  proofUrl: string
+): Promise<string> {
+  const uploadedAt = new Date().toISOString();
+  const sb = createClient();
+  if (sb) {
+    const { error } = await sb
+      .from("orders")
+      .update({
+        payment_proof_url: proofUrl,
+        payment_status: "menunggu_verifikasi",
+        payment_uploaded_at: uploadedAt,
+      })
+      .eq("id", id);
+    if (!error) return uploadedAt;
+
+    // Fallback bila kolom payment_uploaded_at belum dimigrasi
+    const { error: baseError } = await sb
+      .from("orders")
+      .update({
+        payment_proof_url: proofUrl,
+        payment_status: "menunggu_verifikasi",
+      })
+      .eq("id", id);
+    if (!baseError) return uploadedAt;
+  }
+  const list = readLocal<ShopOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(
+    STORAGE_KEYS.orders,
+    list.map((o) =>
+      o.id === id
+        ? {
+            ...o,
+            payment_proof_url: proofUrl,
+            payment_status: "menunggu_verifikasi",
+            payment_uploaded_at: uploadedAt,
+          }
+        : o
+    )
+  );
+  return uploadedAt;
+}
+
+export async function updatePaymentStatus(
+  id: string,
+  payment_status: NonNullable<ShopOrder["payment_status"]>
+): Promise<void> {
+  const paidAt = payment_status === "lunas" ? new Date().toISOString() : null;
+  const sb = createClient();
+  if (sb) {
+    const { error } = await sb
+      .from("orders")
+      .update({ payment_status, paid_at: paidAt })
+      .eq("id", id);
+    if (!error) return;
+
+    const { error: baseError } = await sb
+      .from("orders")
+      .update({ payment_status })
+      .eq("id", id);
+    if (!baseError) return;
+  }
+  const list = readLocal<ShopOrder[]>(STORAGE_KEYS.orders, SEED_ORDERS);
+  writeLocal(
+    STORAGE_KEYS.orders,
+    list.map((o) => (o.id === id ? { ...o, payment_status, paid_at: paidAt } : o))
+  );
 }
 
 export async function updateOrderStatus(

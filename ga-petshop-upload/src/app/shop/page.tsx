@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 import { createOrder, getProducts } from "@/lib/data-store";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { QrisPaymentCard } from "@/components/QrisPaymentCard";
 import type { CartItem, Product } from "@/lib/types";
-import { buildWhatsAppLink, cn, formatRupiah } from "@/lib/utils";
+import { buildWhatsAppLink, cn, formatDateTimeID, formatRupiah } from "@/lib/utils";
 
 const CATEGORIES = [
   { key: "semua", label: "Semua" },
@@ -37,7 +38,15 @@ export default function ShopPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<"ambil_toko" | "kirim_kurir">("kirim_kurir");
   const [address, setAddress] = useState("");
-  const [orderDone, setOrderDone] = useState<{ id: string; waUrl: string } | null>(null);
+  const [orderDone, setOrderDone] = useState<{
+    id: string;
+    waUrl: string;
+    isCourierQris: boolean;
+    subtotal: number;
+    uniqueCode: number;
+    totalAmount: number;
+    createdAt: string;
+  } | null>(null);
 
   useEffect(() => {
     getProducts()
@@ -84,12 +93,19 @@ export default function ShopPage() {
     e.preventDefault();
     if (cart.length === 0) return;
 
+    const isCourierQris = deliveryMethod === "kirim_kurir";
+    const uniqueCode = isCourierQris ? Math.floor(101 + Math.random() * 899) : 0;
+    const finalTotal = totalAmount + uniqueCode;
+
     const order = await createOrder({
       customer_name: customerName,
       customer_phone: customerPhone,
       delivery_method: deliveryMethod,
-      address: deliveryMethod === "kirim_kurir" ? address : "Ambil di toko G.A Petshop",
-      total_amount: totalAmount,
+      address: isCourierQris ? address : "Ambil di toko G.A Petshop",
+      total_amount: finalTotal,
+      unique_code: uniqueCode,
+      payment_method: isCourierQris ? "qris" : "bayar_toko",
+      payment_status: "belum_bayar",
       items_json: cart.map((c) => ({
         name: c.product.name,
         price: c.product.price,
@@ -104,13 +120,25 @@ export default function ShopPage() {
     const waUrl = buildWhatsAppLink(
       `Halo G.A Petshop! Saya memesan produk Pet Shop:\n` +
         `• ID Order: ${order.id}\n` +
+        `• Waktu Order: ${formatDateTimeID(order.created_at)}\n` +
         `• Nama: ${customerName} (${customerPhone})\n` +
-        `• Pengiriman: ${deliveryMethod === "kirim_kurir" ? `Kirim ke ${address}` : "Ambil di Toko"}\n` +
+        `• Pengiriman: ${isCourierQris ? `Kirim ke ${address}` : "Ambil di Toko"}\n` +
         `• Daftar:\n${itemLines}\n` +
-        `• Total: ${formatRupiah(totalAmount)}`
+        (isCourierQris
+          ? `• Subtotal: ${formatRupiah(totalAmount)}\n• Kode Unik QRIS: ${uniqueCode}\n`
+          : "") +
+        `• Total Transfer: ${formatRupiah(finalTotal)}`
     );
 
-    setOrderDone({ id: order.id, waUrl });
+    setOrderDone({
+      id: order.id,
+      waUrl,
+      isCourierQris,
+      subtotal: totalAmount,
+      uniqueCode,
+      totalAmount: finalTotal,
+      createdAt: order.created_at,
+    });
     setCart([]);
     setCartOpen(false);
   };
@@ -137,35 +165,50 @@ export default function ShopPage() {
       </div>
 
       {orderDone && (
-        <div className="card-soft rounded-3xl border-emerald-200 bg-emerald-50 p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-8 w-8 text-emerald-600 shrink-0" />
-            <div>
-              <p className="text-sm font-black text-emerald-900">
-                Pesanan #{orderDone.id} Berhasil Dibuat!
-              </p>
-              <p className="text-xs text-emerald-800">
-                Lanjutkan konfirmasi pembayaran & pengiriman via WhatsApp.
-              </p>
+        <div className="space-y-4">
+          <div className="card-soft rounded-3xl border-emerald-200 bg-emerald-50 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-8 w-8 text-emerald-600 shrink-0" />
+              <div>
+                <p className="text-sm font-black text-emerald-900">
+                  Pesanan #{orderDone.id.slice(0, 8)} Berhasil Dibuat!
+                </p>
+                <p className="text-xs text-emerald-800">
+                  Waktu transaksi: <strong>{formatDateTimeID(orderDone.createdAt)}</strong> •{" "}
+                  {orderDone.isCourierQris
+                    ? "Silakan scan QRIS di bawah sesuai nominal tepat hingga 3 digit terakhir lalu upload bukti transfer."
+                    : "Lanjutkan konfirmasi pembayaran & pengambilan di toko via WhatsApp."}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/pets#pesanan-shop"
+                className="btn-orange inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+              >
+                Lacak Pesanan
+              </Link>
+              <a
+                href={orderDone.waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+              >
+                <PhoneCall className="h-3.5 w-3.5" />
+                Konfirmasi WA
+              </a>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/pets#pesanan-shop"
-              className="btn-orange inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
-            >
-              Lacak Pesanan
-            </Link>
-            <a
-              href={orderDone.waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
-            >
-              <PhoneCall className="h-3.5 w-3.5" />
-              Konfirmasi WA
-            </a>
-          </div>
+
+          {orderDone.isCourierQris && (
+            <QrisPaymentCard
+              orderId={orderDone.id}
+              subtotal={orderDone.subtotal}
+              uniqueCode={orderDone.uniqueCode}
+              totalAmount={orderDone.totalAmount}
+              createdAt={orderDone.createdAt}
+            />
+          )}
         </div>
       )}
 

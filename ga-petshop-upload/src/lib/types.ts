@@ -113,6 +113,12 @@ export interface ShopOrder {
   delivery_method: "ambil_toko" | "kirim_kurir";
   address: string;
   total_amount: number;
+  unique_code?: number;
+  payment_method?: "qris" | "bayar_toko";
+  payment_status?: "belum_bayar" | "menunggu_verifikasi" | "lunas";
+  payment_proof_url?: string | null;
+  payment_uploaded_at?: string | null;
+  paid_at?: string | null;
   status: "menunggu" | "dikonfirmasi" | "dikirim" | "selesai" | "dibatalkan";
   items_json: { name: string; price: number; quantity: number }[];
   created_at: string;

@@ -16,6 +16,7 @@ import {
   getPets,
   updateBookingStatus,
   updateOrderStatus,
+  updatePaymentStatus,
 } from "@/lib/data-store";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { Booking, BookingStatus, Pet, ShopOrder } from "@/lib/types";
@@ -23,6 +24,7 @@ import {
   STATUS_STYLES,
   cn,
   formatDateID,
+  formatDateTimeID,
   formatRupiah,
   getSpeciesLabel,
 } from "@/lib/utils";
@@ -77,6 +79,11 @@ export default function AdminPage() {
 
   const handleOrderStatusChange = async (id: string, status: ShopOrder["status"]) => {
     await updateOrderStatus(id, status);
+    refresh();
+  };
+
+  const handleMarkPaid = async (id: string) => {
+    await updatePaymentStatus(id, "lunas");
     refresh();
   };
 
@@ -227,13 +234,14 @@ export default function AdminPage() {
                   <th className="py-2.5 pr-3 font-extrabold">Pelanggan</th>
                   <th className="py-2.5 pr-3 font-extrabold">Produk</th>
                   <th className="py-2.5 pr-3 font-extrabold">Pengiriman</th>
-                  <th className="py-2.5 pr-3 font-extrabold">Total</th>
+                  <th className="py-2.5 pr-3 font-extrabold">Total & QRIS</th>
                   <th className="py-2.5 font-extrabold">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-sky-50">
                 {orders.map((ord) => {
                   const st = STATUS_STYLES[ord.status] ?? STATUS_STYLES.menunggu;
+                  const payStatus = ord.payment_status ?? "belum_bayar";
                   return (
                     <tr key={ord.id}>
                       <td className="py-3 pr-3">
@@ -247,8 +255,18 @@ export default function AdminPage() {
                             : "-"}
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          {formatDateID(ord.created_at)}
+                          Order: {formatDateTimeID(ord.created_at)}
                         </div>
+                        {ord.payment_uploaded_at && (
+                          <div className="text-[10px] text-sky-700">
+                            Bukti: {formatDateTimeID(ord.payment_uploaded_at)}
+                          </div>
+                        )}
+                        {ord.paid_at && (
+                          <div className="text-[10px] font-bold text-emerald-700">
+                            Lunas: {formatDateTimeID(ord.paid_at)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 pr-3">
                         <div className="font-bold uppercase text-[10px] text-[#e87500]">
@@ -256,8 +274,52 @@ export default function AdminPage() {
                         </div>
                         <div className="text-slate-500">{ord.address}</div>
                       </td>
-                      <td className="py-3 pr-3 font-black text-[#0b3970]">
-                        {formatRupiah(ord.total_amount)}
+                      <td className="py-3 pr-3 space-y-1">
+                        <div className="font-black text-[#0b3970]">
+                          {formatRupiah(ord.total_amount)}
+                        </div>
+                        {ord.unique_code ? (
+                          <div className="text-[10px] font-bold text-[#e87500]">
+                            Kode unik: {ord.unique_code}
+                          </div>
+                        ) : null}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                              payStatus === "lunas"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : payStatus === "menunggu_verifikasi"
+                                ? "bg-sky-100 text-sky-700"
+                                : "bg-amber-100 text-amber-800"
+                            )}
+                          >
+                            {payStatus === "lunas"
+                              ? "Lunas"
+                              : payStatus === "menunggu_verifikasi"
+                              ? "Menunggu Verifikasi"
+                              : "Belum Bayar"}
+                          </span>
+                          {ord.payment_proof_url && (
+                            <a
+                              href={ord.payment_proof_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] font-extrabold text-[#0088ee] underline"
+                            >
+                              Lihat Bukti
+                            </a>
+                          )}
+                          {payStatus !== "lunas" && ord.delivery_method === "kirim_kurir" && (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkPaid(ord.id)}
+                              className="rounded-lg bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              Tandai Lunas
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3">
                         <select

@@ -5,12 +5,14 @@ import { PawPrint, Plus, Trash2, Calendar, History, ShoppingBag, Search } from "
 import { addPet, deletePet, getBookings, getOrders, getPets } from "@/lib/data-store";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StatusTracker } from "@/components/StatusTracker";
+import { QrisPaymentCard } from "@/components/QrisPaymentCard";
 import type { Booking, Pet, ShopOrder, SpeciesKey } from "@/lib/types";
 import {
   SPECIES_OPTIONS,
   STATUS_STYLES,
   cn,
   formatDateID,
+  formatDateTimeID,
   formatRupiah,
   getSpeciesLabel,
 } from "@/lib/utils";
@@ -19,6 +21,7 @@ export default function PetsPage() {
   const [pets, setPets] = useState<Pet[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [orders, setOrders] = useState<ShopOrder[]>([]);
+  const [openPayOrderId, setOpenPayOrderId] = useState<string | null>(null);
   const [trackQuery, setTrackQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -313,6 +316,9 @@ export default function PetsPage() {
                           Hewan: <strong>{bk.pet_name}</strong> ({getSpeciesLabel(bk.pet_species)}) •{" "}
                           Jadwal: {formatDateID(bk.scheduled_date)} {bk.scheduled_time}
                         </p>
+                        <p className="text-[11px] text-slate-400">
+                          Dibuat: {formatDateTimeID(bk.created_at)}
+                        </p>
                       </div>
                       <div className="text-right space-y-1">
                         <span
@@ -391,8 +397,23 @@ export default function PetsPage() {
                             : "-"}
                         </p>
                         <p className="text-[11px] text-slate-400">
-                          {formatDateID(ord.created_at)} • {ord.address}
+                          Dibuat: <strong>{formatDateTimeID(ord.created_at)}</strong> • {ord.address}
                         </p>
+                        {(ord.payment_uploaded_at || ord.paid_at) && (
+                          <p className="text-[11px] text-slate-500">
+                            {ord.payment_uploaded_at && (
+                              <span>
+                                Bukti bayar: <strong>{formatDateTimeID(ord.payment_uploaded_at)}</strong>
+                              </span>
+                            )}
+                            {ord.payment_uploaded_at && ord.paid_at && " • "}
+                            {ord.paid_at && (
+                              <span className="text-emerald-700">
+                                Lunas: <strong>{formatDateTimeID(ord.paid_at)}</strong>
+                              </span>
+                            )}
+                          </p>
+                        )}
                       </div>
                       <div className="text-right space-y-1">
                         <span
@@ -406,9 +427,61 @@ export default function PetsPage() {
                         <div className="text-sm font-black text-[#0b3970]">
                           {formatRupiah(ord.total_amount)}
                         </div>
+                        {ord.delivery_method === "kirim_kurir" && (
+                          <div className="flex flex-wrap justify-end items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                                ord.payment_status === "lunas"
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : ord.payment_status === "menunggu_verifikasi"
+                                  ? "bg-sky-100 text-sky-700"
+                                  : "bg-amber-100 text-amber-800"
+                              )}
+                            >
+                              {ord.payment_status === "lunas"
+                                ? "Lunas"
+                                : ord.payment_status === "menunggu_verifikasi"
+                                ? "Menunggu Verifikasi"
+                                : "Belum Bayar"}
+                            </span>
+                            {ord.payment_status !== "lunas" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenPayOrderId((prev) =>
+                                    prev === ord.id ? null : ord.id
+                                  )
+                                }
+                                className="text-[10px] font-extrabold text-[#0088ee] underline"
+                              >
+                                {openPayOrderId === ord.id
+                                  ? "Tutup QRIS"
+                                  : ord.payment_proof_url
+                                  ? "Lihat Bukti"
+                                  : "Bayar / Upload Bukti"}
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <StatusTracker status={ord.status} type="order" />
+                    {openPayOrderId === ord.id && (
+                      <div className="mt-3">
+                        <QrisPaymentCard
+                          orderId={ord.id}
+                          subtotal={Math.max(0, ord.total_amount - (ord.unique_code ?? 0))}
+                          uniqueCode={ord.unique_code ?? 0}
+                          totalAmount={ord.total_amount}
+                          createdAt={ord.created_at}
+                          paymentUploadedAt={ord.payment_uploaded_at}
+                          paidAt={ord.paid_at}
+                          existingProofUrl={ord.payment_proof_url}
+                          onProofUploaded={() => refresh()}
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })}

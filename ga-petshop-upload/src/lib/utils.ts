@@ -28,6 +28,24 @@ export function formatDateID(dateStr: string): string {
   }
 }
 
+export function formatDateTimeID(dateStr?: string | null): string {
+  if (!dateStr) return "-";
+  try {
+    return (
+      new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(dateStr)) + " WIB"
+    );
+  } catch {
+    return dateStr;
+  }
+}
+
 export function calculateNights(checkIn: string, checkOut: string): number {
   if (!checkIn || !checkOut) return 1;
   const start = new Date(checkIn).getTime();
