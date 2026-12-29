@@ -268,6 +268,37 @@ export async function createOrder(
   return created;
 }
 
+export async function uploadProofFileToStorage(
+  orderId: string,
+  blob: Blob,
+  fallbackDataUrl: string
+): Promise<{ url: string; uploadedAt: string; usedStorage: boolean }> {
+  const sb = createClient();
+  if (sb) {
+    const filePath = `proofs/${orderId}-${Date.now()}.jpg`;
+    const { error: uploadErr } = await sb.storage
+      .from("payment-proofs")
+      .upload(filePath, blob, {
+        contentType: "image/jpeg",
+        upsert: true,
+      });
+
+    if (!uploadErr) {
+      const { data: pub } = sb.storage
+        .from("payment-proofs")
+        .getPublicUrl(filePath);
+      if (pub?.publicUrl) {
+        const uploadedAt = await uploadPaymentProof(orderId, pub.publicUrl);
+        return { url: pub.publicUrl, uploadedAt, usedStorage: true };
+      }
+    }
+  }
+
+  // Fallback otomatis bila bucket Storage belum dibuat atau Mode Demo
+  const uploadedAt = await uploadPaymentProof(orderId, fallbackDataUrl);
+  return { url: fallbackDataUrl, uploadedAt, usedStorage: false };
+}
+
 export async function uploadPaymentProof(
   id: string,
   proofUrl: string

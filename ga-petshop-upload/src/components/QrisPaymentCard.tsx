@@ -11,7 +11,51 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { formatDateTimeID, formatRupiah } from "@/lib/utils";
-import { uploadPaymentProof } from "@/lib/data-store";
+import { uploadProofFileToStorage } from "@/lib/data-store";
+
+async function compressImageToJpeg(
+  file: File,
+  maxWidth = 1000,
+  quality = 0.78
+): Promise<{ blob: Blob; dataUrl: string; sizeKb: number }> {
+  const imgUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Gagal membaca gambar."));
+      el.src = imgUrl;
+    });
+
+    const scale = Math.min(1, maxWidth / img.width);
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas tidak tersedia.");
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error("Gagal kompres gambar."))),
+        "image/jpeg",
+        quality
+      );
+    });
+
+    const dataUrl = canvas.toDataURL("image/jpeg", quality);
+    return {
+      blob,
+      dataUrl,
+      sizeKb: Math.max(1, Math.round(blob.size / 1024)),
+    };
+  } finally {
+    URL.revokeObjectURL(imgUrl);
+  }
+}
 
 interface QrisPaymentCardProps {
   orderId: string;
@@ -38,6 +82,8 @@ export function QrisPaymentCard({
 }: QrisPaymentCardProps) {
   const [copied, setCopied] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string>(existingProofUrl ?? "");
+  const [compressedBlob, setCompressedBlob] = useState<Blob | null>(null);
+  const [compressedSizeKb, setCompressedSizeKb] = useState<number | null>(null);
   const [uploadedAtState, setUploadedAtState] = useState<string | null>(
     paymentUploadedAt ?? null
   );
@@ -55,7 +101,7 @@ export function QrisPaymentCard({
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg("");
     const file = e.target.files?.[0];
     if (!file) return;
@@ -64,19 +110,20 @@ export function QrisPaymentCard({
       setErrorMsg("Mohon pilih file gambar (JPG, PNG, atau WebP).");
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setErrorMsg("Ukuran file maksimal 2 MB agar cepat diunggah.");
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg("Ukuran file maksimal 10 MB.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPreviewUrl(reader.result);
-        setUploaded(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { blob, dataUrl, sizeKb } = await compressImageToJpeg(file);
+      setCompressedBlob(blob);
+      setCompressedSizeKb(sizeKb);
+      setPreviewUrl(dataUrl);
+      setUploaded(false);
+    } catch {
+      setErrorMsg("Gagal memproses gambar. Coba pilih gambar lain.");
+    }
   };
 
   const handleUploadProof = async () => {
@@ -87,10 +134,16 @@ export function QrisPaymentCard({
     setUploading(true);
     setErrorMsg("");
     try {
-      const ts = await uploadPaymentProof(orderId, previewUrl);
-      setUploadedAtState(ts);
-      setUploaded(true);
-      onProofUploaded?.(previewUrl);
+      const blobToUpload = compressedBlob;
+      if (blobToUpload) {
+        const res = await uploadProofFileToStorage(orderId, blobToUpload, previewUrl);
+        setPreviewUrl(res.url);
+        setUploadedAtState(res.uploadedAt);
+        setUploaded(true);
+        onProofUploaded?.(res.url);
+      } else {
+        setErrorMsg("Pilih ulang gambar bukti pembayaran.");
+      }
     } catch {
       setErrorMsg("Gagal mengunggah bukti. Coba lagi atau kirim via WhatsApp.");
     } finally {
@@ -269,14 +322,14 @@ export function QrisPaymentCard({
                   <p className="text-[11px] text-slate-500">
                     {uploaded
                       ? "Menunggu verifikasi dari admin G.A Petshop."
-                      : "Klik tombol di bawah untuk menyimpan bukti."}
+                      : `Terkompresi otomatis${compressedSizeKb ? ` (${compressedSizeKb} KB)` : ""}. Klik tombol di bawah untuk unggah.`}
                   </p>
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <ImageIcon className="h-4 w-4 text-sky-400" />
-                <span>Format JPG/PNG/WebP, maks. 2 MB.</span>
+                <span>JPG/PNG/WebP — otomatis dikompres ringan (±50–120 KB).</span>
               </div>
             )}
 
